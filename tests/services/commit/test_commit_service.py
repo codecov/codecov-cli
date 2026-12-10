@@ -268,3 +268,28 @@ def test_commit_sender_with_forked_repo_bad_branch(mocker):
         },
         headers=None,
     )
+
+
+def test_commit_without_token_does_not_claim_branch_is_protected(mocker):
+    mocker.patch(
+        "codecov_cli.services.commit.send_post_request",
+        return_value=mocker.MagicMock(status_code=200, text="success"),
+    )
+    mocked_warning = mocker.patch("codecov_cli.services.commit.logger.warning")
+
+    send_commit_data(
+        "commit_sha",
+        "parent_sha",
+        "1",
+        "main",
+        "codecov::::codecov-cli",
+        None,
+        "github",
+        None,
+        None,
+    )
+
+    mocked_warning.assert_called_once()
+    message = mocked_warning.call_args.args[0]
+    assert "No token was provided for branch `main`" in message
+    assert "is protected but" not in message

@@ -19,7 +19,7 @@ trigger:
           autoAbortPreviousExecutions: false
           payloadConditions: []
           headerConditions: []
-          repoName: codecov-cli
+          repoName: codecov/codecov-cli
           actions:
           - Open
           - Reopen

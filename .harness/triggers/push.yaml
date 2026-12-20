@@ -22,7 +22,7 @@ trigger:
             operator: In
             value: main
           headerConditions: []
-          repoName: codecov-cli
+          repoName: codecov/codecov-cli
           actions: []
           jexlCondition: <+trigger.payload.deleted> != true
   inputYaml: |

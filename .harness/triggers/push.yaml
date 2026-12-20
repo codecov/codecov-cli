@@ -1,0 +1,37 @@
+trigger:
+  name: Push
+  identifier: push
+  enabled: true
+  encryptedWebhookSecretIdentifier: ''
+  description: ''
+  tags: {}
+  orgIdentifier: codecov
+  projectIdentifier: codecov
+  pipelineIdentifier: codecov_cli_ci_coverage
+  source:
+    type: Webhook
+    spec:
+      type: Github
+      spec:
+        type: Push
+        spec:
+          connectorRef: codecov
+          autoAbortPreviousExecutions: false
+          payloadConditions:
+          - key: targetBranch
+            operator: In
+            value: main
+          headerConditions: []
+          repoName: codecov-cli
+          actions: []
+          jexlCondition: <+trigger.payload.deleted> != true
+  inputYaml: |
+    pipeline:
+      identifier: codecov_cli_ci_coverage
+      properties:
+        ci:
+          codebase:
+            build:
+              type: branch
+              spec:
+                branch: <+trigger.branch>

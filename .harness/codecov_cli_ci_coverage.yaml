@@ -1,0 +1,128 @@
+pipeline:
+  name: codecov-cli CI coverage
+  identifier: codecov_cli_ci_coverage
+  projectIdentifier: codecov
+  orgIdentifier: codecov
+  properties:
+    ci:
+      codebase:
+        connectorRef: codecov
+        repoName: codecov/codecov-cli
+        build: <+input>
+  stages:
+  - stage:
+      name: Lint
+      identifier: Lint
+      type: CI
+      spec:
+        cloneCodebase: true
+        caching:
+          enabled: false
+        execution:
+          steps:
+          - step:
+              type: Run
+              name: Run linter
+              identifier: Run_linter
+              spec:
+                shell: Bash
+                image: python:3.13
+                command: |-
+                  set -e
+                  make lint
+          - step:
+              type: Run
+              name: Detect command change
+              identifier: Detect_command_change
+              spec:
+                shell: Bash
+                image: python:3.13
+                command: |-
+                  set -e
+                  python -m pip install uv
+                  uv sync
+                  make command_dump
+                  if [ -n "$(git diff codecovcli_commands)" ]; then
+                    echo "Please run make command_dump before submitting"
+                    git diff codecovcli_commands
+                    exit 1
+                  fi
+        platform:
+          os: Linux
+          arch: Amd64
+        runtime:
+          type: Cloud
+          spec: {}
+  - stage:
+      name: Test and Coverage
+      identifier: Test_and_Coverage
+      type: CI
+      spec:
+        cloneCodebase: true
+        caching:
+          enabled: false
+        execution:
+          steps:
+          - step:
+              type: Run
+              name: Run tests
+              identifier: Run_tests
+              spec:
+                shell: Bash
+                image: python:<+matrix.python>
+                command: |-
+                  set -e
+                  pip install uv
+                  uv sync
+                  for v in $(env | cut -d= -f1 | grep -E '^(DRONE|HARNESS|CI|PLUGIN)_|^(CI|DRONE|HARNESS)$'); do unset "$v"; done
+                  uv run pytest --cov --junitxml=junit.xml
+                  uv run coverage xml -o coverage.xml
+                envVariables:
+                  CODECOV_ENV: test
+          - step:
+              type: Run
+              name: Upload coverage to HCC
+              identifier: Upload_coverage_to_HCC
+              spec:
+                shell: Bash
+                command: |-
+                  set -e
+                  curl -fsSL https://raw.githubusercontent.com/harness/cli/main/install.sh | sh -s -- --core --non-interactive --install-dir "$HOME/.local/bin"
+                  export PATH="$HOME/.local/bin:$PATH"
+                  harness --version
+                  mkdir -p hcc
+                  harness execute coverage:analyze --file coverage.xml | sed -n "/Overall Coverage/,/Coverage:/p"
+                  harness push coverage --file coverage.xml --owner codecov --identifier codecov-cli --tags python<+matrix.python>
+              when:
+                stageStatus: Success
+                condition: <+trigger.event> != "PR" || <+trigger.payload.pull_request.head.repo.fork> == false
+          - step:
+              type: Run
+              name: Upload coverage to Codecov
+              identifier: Upload_coverage_to_Codecov
+              spec:
+                shell: Bash
+                command: |-
+                  set -e
+                  curl -sSLf -o /tmp/codecov https://cli.codecov.io/latest/linux/codecov
+                  chmod +x /tmp/codecov
+                  /tmp/codecov upload-process --fail-on-error -t "$CODECOV_TOKEN" -f coverage.xml --disable-search --flag harness-ci-python<+matrix.python> --slug codecov/codecov-cli --sha "${DRONE_COMMIT_SHA:-$(git rev-parse HEAD)}" --git-service github
+                envVariables:
+                  CODECOV_TOKEN: <+secrets.getValue("CODECOV_TOKEN")>
+              when:
+                stageStatus: Success
+                condition: <+trigger.event> != "PR" || <+trigger.payload.pull_request.head.repo.fork> == false
+        platform:
+          os: Linux
+          arch: Amd64
+        runtime:
+          type: Cloud
+          spec: {}
+      strategy:
+        matrix:
+          python:
+          - '3.13'
+          - '3.12'
+          - '3.11'
+          - '3.10'
+          maxConcurrency: 4

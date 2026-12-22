@@ -63,7 +63,11 @@ def send_commit_data(
         logger.info(f"Creating a commit for an unprotected branch: {branch}")
     elif token is None:
         logger.warning(
-            f"Branch `{branch}` is protected but no token was provided\nFor information on Codecov upload tokens, see https://docs.codecov.com/docs/codecov-tokens"
+            f"No token was provided for branch `{branch}`. A token is required "
+            "if the branch is protected in Codecov; if the upload is rejected, "
+            "check that a token is set (or that OIDC is enabled, e.g. "
+            "`permissions: id-token: write` on GitHub Actions).\n"
+            "For information on Codecov upload tokens, see https://docs.codecov.com/docs/codecov-tokens"
         )
     else:
         logger.info(f"Using token to create a commit for protected branch `{branch}`")
